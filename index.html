@@ -118,7 +118,7 @@ footer img{height:64px;display:block;margin:0 auto 10px}
 body:not(.past) .mus{color:#f6dfae;border-color:#e0b766}
 .film{position:relative;height:620vh;background:#1a120b}
 .stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;color:#fff}
-#vd{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 .shade{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(20,12,6,.12),rgba(20,12,6,.55));pointer-events:none}
 .ch{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:90px 20px 40px;opacity:0;transform:translateY(30px);pointer-events:none;will-change:opacity,transform}
 .ch.on{pointer-events:auto}
@@ -196,7 +196,7 @@ body:not(.past) .links a{color:#fff}body:not(.past) .menu{color:#f6dfae;border-c
 
 <section class="film" id="home">
  <div class="stage">
-  <video id="vd" src="hero.mp4" muted playsinline preload="auto" aria-hidden="true"></video>
+  <canvas id="cv" aria-label="TIBESTI"></canvas>
   <div class="shade"></div>
   <div class="ch c1" data-a="0" data-b=".12">
    <img src="logo.png" alt="TIBESTI Luxury Real Estate">
@@ -390,23 +390,26 @@ function upd(){
 document.getElementById('f').addEventListener('input',upd);
 document.getElementById('f').addEventListener('submit',e=>e.preventDefault());
 
-const vd=document.getElementById('vd'),film=document.querySelector('.film'),bar=document.getElementById('bar'),load=document.getElementById('load');
-const chs=[...document.querySelectorAll('.ch')];let cur=0,dur=0;
-vd.addEventListener('loadedmetadata',()=>{dur=vd.duration});
-const unlock=()=>{const p=vd.play();if(p)p.then(()=>vd.pause()).catch(()=>{})};unlock();
-function showLoad(){try{if(vd.buffered.length&&dur){const f=vd.buffered.end(vd.buffered.length-1)/dur;load.textContent=Math.round(f*100)+'%';if(f>.98)load.style.opacity=0}}catch(_){}}
+const N=96,frames=new Array(N),cv=document.getElementById('cv'),cx=cv.getContext('2d'),film=document.querySelector('.film'),bar=document.getElementById('bar'),load=document.getElementById('load');
+const chs=[...document.querySelectorAll('.ch')];let loaded=0,cur=0,last=-1;
+const src=i=>'f/'+String(i+1).padStart(3,'0')+'.jpg';
+function fit(){const r=Math.min(devicePixelRatio||1,2);cv.width=cv.clientWidth*r;cv.height=cv.clientHeight*r;last=-1}
+function nearest(i){for(let d=0;d<N;d++){const a=frames[i-d],b=frames[i+d];if(a&&a.ok)return a;if(b&&b.ok)return b}return null}
+function draw(im,a){const W=cv.width,H=cv.height,k=Math.max(W/im.naturalWidth,H/im.naturalHeight),w=im.naturalWidth*k,h=im.naturalHeight*k;cx.globalAlpha=a;cx.drawImage(im,(W-w)/2,(H-h)/2,w,h);cx.globalAlpha=1}
+function paint(x){const i=Math.floor(x),t=x-i,A=nearest(i);if(!A)return;draw(A,1);const B=frames[i+1];if(t>.01&&B&&B.ok)draw(B,t)}
 function prog(){const r=film.getBoundingClientRect(),t=film.offsetHeight-innerHeight;return Math.min(1,Math.max(0,-r.top/t))}
 function tick(){
- const p=prog();
- if(!dur&&vd.duration>0)dur=vd.duration;
- if(dur){const tgt=p*(dur-.05);cur+=(tgt-cur)*.15;if(!vd.seeking&&Math.abs(vd.currentTime-cur)>.02)vd.currentTime=cur}
- showLoad();bar.style.width=(p*100)+'%';
+ const p=prog(),tgt=p*(N-1);cur+=(tgt-cur)*.12;if(Math.abs(cur-tgt)<.001)cur=tgt;const q=Math.round(cur*100)/100;
+ if(q!==last){paint(q);last=q}
+ bar.style.width=(p*100)+'%';
  chs.forEach(c=>{const a=+c.dataset.a,b=+c.dataset.b,f=.05;let o;
   if(a===0)o=(b+f-p)/f;else o=Math.min((p-(a-f))/f,(b+f-p)/f);
   o=Math.max(0,Math.min(1,o));c.style.opacity=o;c.style.transform='translateY('+((1-o)*30)+'px)';c.classList.toggle('on',o>.5)});
  document.body.classList.toggle('past',film.getBoundingClientRect().bottom<80);
  requestAnimationFrame(tick)}
-requestAnimationFrame(tick);
+function get(i){const im=new Image();frames[i]=im;im.decoding='async';im.onload=()=>{im.ok=1;loaded++;load.textContent=Math.round(loaded/N*100)+'%';if(loaded===N)load.style.opacity=0;last=-1};im.src=src(i)}
+get(0);for(let s=16;s>=1;s=s>>1)for(let i=0;i<N;i+=s)if(!frames[i])get(i);
+addEventListener('resize',fit);fit();requestAnimationFrame(tick);
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
 document.querySelectorAll('.band h2,.band .lead,.vision,.val,.card,.list li,.fig,.motto,.info .it,form').forEach((e,k)=>{e.classList.add('rv');e.style.transitionDelay=((k%4)*80)+'ms';io.observe(e)});
 
